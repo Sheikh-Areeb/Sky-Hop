@@ -23,7 +23,7 @@ val appJson = Json {
 }
 
 data class RapidApiConfig(
-    val apiKey: String = "8280b6f808msh7353c95fb1ceed3p13d81cjsn16a198807a2e",
+    val apiKey: String = "YOUR_RAPIDAPI_KEY",
     val apiHost: String = "sky-scrapper.p.rapidapi.com",
 )
 

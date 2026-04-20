@@ -102,6 +102,10 @@ class AppController(
         uiState = AppUiState()
     }
 
+    fun navigateBack() {
+        uiState = uiState.copy(currentScreen = Screen.SEARCH, errorMessage = null)
+    }
+
     fun updateOriginQuery(value: String) {
         uiState = uiState.copy(
             searchForm = uiState.searchForm.copy(
@@ -163,11 +167,11 @@ class AppController(
     }
 
     fun updateDepartDate(value: String) {
-        uiState = uiState.copy(searchForm = uiState.searchForm.copy(departDate = value), errorMessage = null)
+        uiState = uiState.copy(searchForm = uiState.searchForm.copy(departDate = autoFormatDate(value)), errorMessage = null)
     }
 
     fun updateReturnDate(value: String) {
-        uiState = uiState.copy(searchForm = uiState.searchForm.copy(returnDate = value), errorMessage = null)
+        uiState = uiState.copy(searchForm = uiState.searchForm.copy(returnDate = autoFormatDate(value)), errorMessage = null)
     }
 
     fun updateAdults(value: String) {
@@ -213,13 +217,14 @@ class AppController(
                     selectedDestination = form.selectedDestination,
                     departDate = form.departDate,
                     returnDate = form.returnDate.takeIf { form.tripType == TripType.ROUND_TRIP },
-                    adults = adults!!,
+                    adults = adults,
                     cabinClass = form.cabinClass,
                 )
             )
             uiState = uiState.copy(
                 isSearching = false,
                 offers = offers,
+                currentScreen = Screen.RESULTS,
                 infoMessage = "${offers.size} itineraries found.",
             )
         }
@@ -274,6 +279,18 @@ class AppController(
         when (field) {
             SuggestionField.ORIGIN -> originSuggestionJob = job
             SuggestionField.DESTINATION -> destinationSuggestionJob = job
+        }
+    }
+
+    // Auto-format a raw digit string into YYYY-MM-DD.
+    // Dashes are stripped first so the user can type 8 digits and get formatting for free.
+    private fun autoFormatDate(input: String): String {
+        val digits = input.filter { it.isDigit() }.take(8)
+        return buildString {
+            digits.forEachIndexed { i, c ->
+                if (i == 4 || i == 6) append('-')
+                append(c)
+            }
         }
     }
 }
