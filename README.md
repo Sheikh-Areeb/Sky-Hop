@@ -1,4 +1,139 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Web.
+# SkyHop ✈
+
+A Kotlin Multiplatform flight search app built with Compose Multiplatform, targeting **Android** and **iOS**.
+
+---
+
+## Features
+
+- Sign up / log in with local in-memory auth
+- Search flights by route, date, passengers, and cabin class
+- Airport suggestions with 300 ms debounce (mock data, min 3 chars)
+- Auto-formatted date fields (`20260501` → `2026-05-01`, displayed as `1 May 2026`)
+- ± passenger stepper (1–9 adults)
+- Dedicated Results screen with a back button and trip summary header
+- Color-coded stop badges (green = Nonstop, orange = 1 stop, red = 2+ stops)
+- Flight timeline cards showing departure/arrival times and +1-day indicator
+
+---
+
+## Project Structure
+
+```
+composeApp/src/commonMain/
+└── kotlin/com/example/mykotlinapplication/
+    ├── app/
+    │   ├── App.kt                  # Thin router — screen switching only
+    │   ├── AppController.kt        # Business logic + state mutations
+    │   ├── AppState.kt             # AppUiState data class + Screen enum
+    │   ├── Theme.kt                # SkyHopTheme (Material 3, brand blue #1060AC)
+    │   └── screens/
+    │       ├── auth/
+    │       │   ├── SignUpScreen.kt
+    │       │   └── LoginScreen.kt
+    │       ├── search/
+    │       │   └── SearchScreen.kt # Form + suggestion list + empty state
+    │       └── results/
+    │           └── ResultsScreen.kt # Flight offer cards + leg timeline
+    ├── feature/
+    │   ├── auth/
+    │   │   ├── data/AuthRepository.kt
+    │   │   └── domain/AuthModels.kt
+    │   └── flights/
+    │       ├── data/
+    │       │   ├── FlightRepository.kt   # Data layer used by AppController
+    │       │   ├── MockFlightData.kt     # 20 airports + 6 flight offers
+    │       │   └── SkyScrapperApi.kt     # Kept for future live API integration
+    │       └── domain/FlightModels.kt
+    └── core/
+        └── platform/               # Platform-specific expect/actual declarations
+```
+
+---
+
+## Architecture
+
+```
+UI (Compose screens)
+        │ reads
+        ▼
+AppUiState  (immutable data class, observed via Compose state)
+        ▲ mutated by
+        │
+AppController  (single source of truth, coroutine scope)
+        │ calls
+        ▼
+FlightRepository  ──► MockFlightData (airports + offers)
+AuthRepository    ──► In-memory user store
+```
+
+State flows down, events go up — no ViewModel, no external navigation library. Navigation is a `Screen` enum in `AppUiState`; routing lives in `App.kt`.
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+| Tool | Version |
+|------|---------|
+| Android Studio | Meerkat or newer |
+| JDK | 17+ |
+| Android SDK | API 26+ (target API 36) |
+| Xcode | 15+ (iOS only) |
+
+### Run on Android
+
+```shell
+# Windows
+.\gradlew :composeApp:installDebug
+
+# macOS / Linux
+./gradlew :composeApp:installDebug
+```
+
+Or open in Android Studio and run the `composeApp` configuration.
+
+### Run on iOS
+
+Open `iosApp/iosApp.xcodeproj` in Xcode and press **Run** (`⌘R`).
+
+### Run on Web (Wasm)
+
+```shell
+.\gradlew :composeApp:wasmJsBrowserDevelopmentRun
+```
+
+---
+
+## Tech Stack
+
+| Layer | Library |
+|-------|---------|
+| UI | Compose Multiplatform 1.10.3 |
+| Design system | Material 3 1.10.0-alpha05 |
+| HTTP client | Ktor 3.3.1 (kept for future API) |
+| JSON | kotlinx.serialization |
+| Local storage | multiplatform-settings 1.3.0 |
+| Build | Gradle Kotlin DSL + `libs.versions.toml` |
+
+---
+
+## Mock Data
+
+All flight and airport data is served from `MockFlightData.kt`. No API key is required to run the app. The `SkyScrapperApi` class (RapidAPI sky-scrapper) is preserved in the codebase for future live-data integration.
+
+---
+
+## Git History
+
+```
+ea22bec  chore: initial project state before refactor
+c7612e2  refactor: wire FlightRepository, remove live API from controller
+bfb3e50  ui: improve search form and flight offer cards
+16adb3b  refactor: split screens into dedicated files, add Results screen with back navigation
+```
+
 
 * [/composeApp](./composeApp/src) is for code that will be shared across your Compose Multiplatform applications.
   It contains several subfolders:
