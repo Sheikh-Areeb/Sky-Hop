@@ -35,9 +35,9 @@ fun buildHttpClient(): HttpClient = HttpClient {
     }
     install(Logging) {
         logger = object : Logger {
-            override fun log(message: String) { println("[Ktor] $message") }
+            override fun log(message: String) = Unit
         }
-        level = LogLevel.BODY
+        level = LogLevel.NONE
     }
 }
 

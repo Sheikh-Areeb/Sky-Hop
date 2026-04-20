@@ -50,7 +50,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.mykotlinapplication.feature.flights.data.SkyScrapperApi
 import com.example.mykotlinapplication.feature.flights.domain.AirportOption
 import com.example.mykotlinapplication.feature.flights.domain.CabinClass
 import com.example.mykotlinapplication.feature.flights.domain.FlightOffer
@@ -489,23 +488,7 @@ private fun SearchScreen(
                     }
                 }
 
-                if (!SkyScrapperApi().isConfigured) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(bottom = 12.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.92f),
-                    ) {
-                        Text(
-                            text = "! API key not set — live search disabled.",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                }
+
             }
         }
 

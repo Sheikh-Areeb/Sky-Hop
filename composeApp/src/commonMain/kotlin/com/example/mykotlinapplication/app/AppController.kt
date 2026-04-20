@@ -4,8 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.mykotlinapplication.feature.auth.data.AuthRepository
+import com.example.mykotlinapplication.feature.auth.domain.LoginFormState
 import com.example.mykotlinapplication.feature.auth.domain.SignUpFormState
-import com.example.mykotlinapplication.feature.flights.data.SkyScrapperApi
+import com.example.mykotlinapplication.feature.flights.data.FlightRepository
 import com.example.mykotlinapplication.feature.flights.domain.AirportOption
 import com.example.mykotlinapplication.feature.flights.domain.CabinClass
 import com.example.mykotlinapplication.feature.flights.domain.FlightSearchRequest
@@ -21,19 +22,14 @@ import kotlinx.coroutines.launch
 
 class AppController(
     private val authRepository: AuthRepository = AuthRepository(),
-    private val skyScrapperApi: SkyScrapperApi = SkyScrapperApi(),
+    private val flightRepository: FlightRepository = FlightRepository(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var originSuggestionJob: Job? = null
     private var destinationSuggestionJob: Job? = null
-    // Cache: query -> results. Avoids hitting the API for the same string twice.
-    private val suggestionCache = mutableMapOf<String, List<AirportOption>>()
 
     var uiState by mutableStateOf(
-        AppUiState(
-            currentUser = authRepository.currentUser(),
-            infoMessage = if (skyScrapperApi.isConfigured) null else "Add your RapidAPI key in RapidApiConfig to enable live search results.",
-        )
+        AppUiState(currentUser = authRepository.currentUser())
     )
         private set
 
@@ -58,19 +54,16 @@ class AppController(
     }
 
     fun submitSignUp() {
-        val result = authRepository.signUp(uiState.signUpForm)
-        result.fold(
+        authRepository.signUp(uiState.signUpForm).fold(
             onSuccess = { user ->
                 uiState = uiState.copy(
                     currentUser = user,
                     signUpForm = SignUpFormState(),
                     errorMessage = null,
-                    infoMessage = "Welcome ${user.fullName}. Search and compare routes below.",
+                    infoMessage = "Welcome, ${user.fullName}!",
                 )
             },
-            onFailure = { error ->
-                uiState = uiState.copy(errorMessage = error.message)
-            },
+            onFailure = { uiState = uiState.copy(errorMessage = it.message) },
         )
     }
 
@@ -91,30 +84,22 @@ class AppController(
     }
 
     fun submitLogin() {
-        val result = authRepository.login(uiState.loginForm)
-        result.fold(
+        authRepository.login(uiState.loginForm).fold(
             onSuccess = { user ->
                 uiState = uiState.copy(
                     currentUser = user,
-                    loginForm = com.example.mykotlinapplication.feature.auth.domain.LoginFormState(),
+                    loginForm = LoginFormState(),
                     errorMessage = null,
                     infoMessage = "Welcome back, ${user.fullName}!",
                 )
             },
-            onFailure = { error ->
-                uiState = uiState.copy(errorMessage = error.message)
-            },
+            onFailure = { uiState = uiState.copy(errorMessage = it.message) },
         )
     }
 
     fun signOut() {
         authRepository.signOut()
-        uiState = uiState.copy(
-            currentUser = null,
-            offers = emptyList(),
-            errorMessage = null,
-            infoMessage = "Create an account to unlock flight search.",
-        )
+        uiState = AppUiState()
     }
 
     fun updateOriginQuery(value: String) {
@@ -163,6 +148,20 @@ class AppController(
         )
     }
 
+    fun swapOriginDestination() {
+        val form = uiState.searchForm
+        uiState = uiState.copy(
+            searchForm = form.copy(
+                originQuery = form.destinationQuery,
+                destinationQuery = form.originQuery,
+                selectedOrigin = form.selectedDestination,
+                selectedDestination = form.selectedOrigin,
+                originSuggestions = emptyList(),
+                destinationSuggestions = emptyList(),
+            ),
+        )
+    }
+
     fun updateDepartDate(value: String) {
         uiState = uiState.copy(searchForm = uiState.searchForm.copy(departDate = value), errorMessage = null)
     }
@@ -188,88 +187,55 @@ class AppController(
         val adults = form.adults.toIntOrNull()
 
         when {
-            uiState.currentUser == null -> {
-                uiState = uiState.copy(errorMessage = "Create an account before searching.")
-                return
-            }
-
-            form.originQuery.isBlank() || form.destinationQuery.isBlank() -> {
-                uiState = uiState.copy(errorMessage = "Choose both origin and destination.")
-                return
-            }
-
-            form.selectedOrigin == null -> {
-                uiState = uiState.copy(errorMessage = "Select an origin from the suggestions list.")
-                return
-            }
-
-            form.selectedDestination == null -> {
-                uiState = uiState.copy(errorMessage = "Select a destination from the suggestions list.")
-                return
-            }
-
-            form.departDate.length != 10 -> {
-                uiState = uiState.copy(errorMessage = "Enter departure date as YYYY-MM-DD.")
-                return
-            }
-
-            form.tripType == TripType.ROUND_TRIP && form.returnDate.length != 10 -> {
-                uiState = uiState.copy(errorMessage = "Enter return date as YYYY-MM-DD.")
-                return
-            }
-
-            adults == null || adults !in 1..9 -> {
-                uiState = uiState.copy(errorMessage = "Adults must be between 1 and 9.")
-                return
-            }
+            form.originQuery.isBlank() || form.destinationQuery.isBlank() ->
+                return setError("Enter both origin and destination.")
+            form.selectedOrigin == null ->
+                return setError("Select an origin from the suggestions.")
+            form.selectedDestination == null ->
+                return setError("Select a destination from the suggestions.")
+            form.departDate.length != 10 ->
+                return setError("Enter departure date as YYYY-MM-DD.")
+            form.tripType == TripType.ROUND_TRIP && form.returnDate.length != 10 ->
+                return setError("Enter return date as YYYY-MM-DD.")
+            adults == null || adults !in 1..9 ->
+                return setError("Passengers must be between 1 and 9.")
         }
 
         uiState = uiState.copy(isSearching = true, errorMessage = null, offers = emptyList())
 
         scope.launch {
-            runCatching {
-                skyScrapperApi.searchFlights(
-                    FlightSearchRequest(
-                        originQuery = form.originQuery,
-                        destinationQuery = form.destinationQuery,
-                        selectedOrigin = form.selectedOrigin,
-                        selectedDestination = form.selectedDestination,
-                        departDate = form.departDate,
-                        returnDate = form.returnDate.takeIf { form.tripType == TripType.ROUND_TRIP },
-                        adults = adults,
-                        cabinClass = form.cabinClass,
-                    )
+            delay(600)
+            val offers = flightRepository.searchFlights(
+                FlightSearchRequest(
+                    originQuery = form.originQuery,
+                    destinationQuery = form.destinationQuery,
+                    selectedOrigin = form.selectedOrigin,
+                    selectedDestination = form.selectedDestination,
+                    departDate = form.departDate,
+                    returnDate = form.returnDate.takeIf { form.tripType == TripType.ROUND_TRIP },
+                    adults = adults!!,
+                    cabinClass = form.cabinClass,
                 )
-            }.fold(
-                onSuccess = { offers ->
-                    uiState = uiState.copy(
-                        isSearching = false,
-                        offers = offers,
-                        errorMessage = if (offers.isEmpty()) "No flights matched that route and date selection." else null,
-                        infoMessage = if (offers.isEmpty()) uiState.infoMessage else "Showing ${offers.size} itinerary options.",
-                    )
-                },
-                onFailure = { error ->
-                    uiState = uiState.copy(
-                        isSearching = false,
-                        offers = emptyList(),
-                        errorMessage = error.message ?: "Search failed. Check your key and route selection.",
-                    )
-                },
+            )
+            uiState = uiState.copy(
+                isSearching = false,
+                offers = offers,
+                infoMessage = "${offers.size} itineraries found.",
             )
         }
     }
 
+    private fun setError(message: String) {
+        uiState = uiState.copy(errorMessage = message)
+    }
+
     private fun fetchSuggestions(field: SuggestionField, query: String) {
-        // Cancel previous pending request for this field
         when (field) {
-            SuggestionField.ORIGIN -> { originSuggestionJob?.cancel() }
-            SuggestionField.DESTINATION -> { destinationSuggestionJob?.cancel() }
+            SuggestionField.ORIGIN -> originSuggestionJob?.cancel()
+            SuggestionField.DESTINATION -> destinationSuggestionJob?.cancel()
         }
 
-        val trimmed = query.trim()
-
-        if (trimmed.length < 3 || !skyScrapperApi.isConfigured) {
+        if (query.trim().length < 3) {
             uiState = uiState.copy(
                 searchForm = when (field) {
                     SuggestionField.ORIGIN -> uiState.searchForm.copy(
@@ -285,36 +251,14 @@ class AppController(
             return
         }
 
-        // Cache hit — no network call needed
-        val cached = suggestionCache[trimmed.lowercase()]
-        if (cached != null) {
-            uiState = uiState.copy(
-                searchForm = when (field) {
-                    SuggestionField.ORIGIN -> uiState.searchForm.copy(
-                        originSuggestions = cached,
-                        loadingSuggestionsFor = null,
-                    )
-                    SuggestionField.DESTINATION -> uiState.searchForm.copy(
-                        destinationSuggestions = cached,
-                        loadingSuggestionsFor = null,
-                    )
-                },
-            )
-            return
-        }
-
         uiState = uiState.copy(
             searchForm = uiState.searchForm.copy(loadingSuggestionsFor = field),
         )
 
         val job = scope.launch {
-            delay(600) // debounce — wait for user to stop typing
-            val result = runCatching { skyScrapperApi.searchAirports(trimmed) }
-            val suggestions = result.getOrElse { emptyList() }.take(6)
-            val fetchError = result.exceptionOrNull()?.message
-            if (suggestions.isNotEmpty()) suggestionCache[trimmed.lowercase()] = suggestions
+            delay(300)
+            val suggestions = flightRepository.searchAirports(query)
             uiState = uiState.copy(
-                errorMessage = fetchError,
                 searchForm = when (field) {
                     SuggestionField.ORIGIN -> uiState.searchForm.copy(
                         originSuggestions = suggestions,
