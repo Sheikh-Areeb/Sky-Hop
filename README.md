@@ -9,7 +9,6 @@ A Kotlin Multiplatform flight search app built with Compose Multiplatform, targe
 - Sign up / log in with local in-memory auth
 - Search flights by route, date, passengers, and cabin class
 - Airport suggestions with 300 ms debounce (mock data, min 3 chars)
-- Auto-formatted date fields (`20260501` → `2026-05-01`, displayed as `1 May 2026`)
 - ± passenger stepper (1–9 adults)
 - Dedicated Results screen with a back button and trip summary header
 - Color-coded stop badges (green = Nonstop, orange = 1 stop, red = 2+ stops)
@@ -75,12 +74,12 @@ State flows down, events go up — no ViewModel, no external navigation library.
 
 ### Prerequisites
 
-| Tool | Version |
-|------|---------|
-| Android Studio | Meerkat or newer |
-| JDK | 17+ |
-| Android SDK | API 26+ (target API 36) |
-| Xcode | 15+ (iOS only) |
+| Tool           | Version                 |
+| -------------- | ----------------------- |
+| Android Studio | Meerkat or newer        |
+| JDK            | 17+                     |
+| Android SDK    | API 26+ (target API 36) |
+| Xcode          | 15+ (iOS only)          |
 
 ### Run on Android
 
@@ -108,14 +107,14 @@ Open `iosApp/iosApp.xcodeproj` in Xcode and press **Run** (`⌘R`).
 
 ## Tech Stack
 
-| Layer | Library |
-|-------|---------|
-| UI | Compose Multiplatform 1.10.3 |
-| Design system | Material 3 1.10.0-alpha05 |
-| HTTP client | Ktor 3.3.1 (kept for future API) |
-| JSON | kotlinx.serialization |
-| Local storage | multiplatform-settings 1.3.0 |
-| Build | Gradle Kotlin DSL + `libs.versions.toml` |
+| Layer         | Library                                  |
+| ------------- | ---------------------------------------- |
+| UI            | Compose Multiplatform 1.10.3             |
+| Design system | Material 3 1.10.0-alpha05                |
+| HTTP client   | Ktor 3.3.1 (kept for future API)         |
+| JSON          | kotlinx.serialization                    |
+| Local storage | multiplatform-settings 1.3.0             |
+| Build         | Gradle Kotlin DSL + `libs.versions.toml` |
 
 ---
 
@@ -134,8 +133,7 @@ bfb3e50  ui: improve search form and flight offer cards
 16adb3b  refactor: split screens into dedicated files, add Results screen with back navigation
 ```
 
-
-* [/composeApp](./composeApp/src) is for code that will be shared across your Compose Multiplatform applications.
+- [/composeApp](./composeApp/src) is for code that will be shared across your Compose Multiplatform applications.
   It contains several subfolders:
   - [commonMain](./composeApp/src/commonMain/kotlin) is for code that’s common for all targets.
   - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
@@ -144,13 +142,14 @@ bfb3e50  ui: improve search form and flight offer cards
     Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./composeApp/src/jvmMain/kotlin)
     folder is the appropriate location.
 
-* [/iosApp](./iosApp/iosApp) contains iOS applications. Even if you’re sharing your UI with Compose Multiplatform,
+- [/iosApp](./iosApp/iosApp) contains iOS applications. Even if you’re sharing your UI with Compose Multiplatform,
   you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
 
 ### Build and Run Android Application
 
 To build and run the development version of the Android app, use the run configuration from the run widget
 in your IDE’s toolbar or build it directly from the terminal:
+
 - on macOS/Linux
   ```shell
   ./gradlew :composeApp:assembleDebug
@@ -164,6 +163,7 @@ in your IDE’s toolbar or build it directly from the terminal:
 
 To build and run the development version of the web app, use the run configuration from the run widget
 in your IDE's toolbar or run it directly from the terminal:
+
 - for the Wasm target (faster, modern browsers):
   - on macOS/Linux
     ```shell
