@@ -1,6 +1,8 @@
 package com.example.mykotlinapplication.app
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -542,12 +544,29 @@ private fun SearchScreen(
                         isError = form.originQuery.isNotBlank() && form.selectedOrigin == null,
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+                        leadingIcon = { Text("✈", style = MaterialTheme.typography.bodyMedium) },
                     )
-                    SuggestionRow(
+                    SuggestionList(
                         suggestions = form.originSuggestions,
                         isLoading = form.loadingSuggestionsFor == SuggestionField.ORIGIN,
                         onSelect = controller::selectOrigin,
                     )
+
+                    // Swap button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        OutlinedButton(
+                            onClick = controller::swapOriginDestination,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(40.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Text("⇅", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
 
                     // Destination
                     OutlinedTextField(
@@ -564,8 +583,9 @@ private fun SearchScreen(
                         isError = form.destinationQuery.isNotBlank() && form.selectedDestination == null,
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+                        leadingIcon = { Text("🛬", style = MaterialTheme.typography.bodyMedium) },
                     )
-                    SuggestionRow(
+                    SuggestionList(
                         suggestions = form.destinationSuggestions,
                         isLoading = form.loadingSuggestionsFor == SuggestionField.DESTINATION,
                         onSelect = controller::selectDestination,
@@ -665,12 +685,31 @@ private fun SearchScreen(
 
         if (uiState.offers.isNotEmpty()) {
             item {
-                Text(
-                    text = "Top itineraries",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Top itineraries",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = "${uiState.offers.size}",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
         }
 
@@ -815,40 +854,41 @@ private fun FlightLegSummary(
             )
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = when {
+                    stops.startsWith("Non") -> Color(0xFF2E7D32)
+                    stops.startsWith("1") -> Color(0xFFE65100)
+                    else -> Color(0xFFC62828)
+                },
             ) {
                 Text(
                     text = stops,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
     }
 }
 
-// ─── Suggestion row ───────────────────────────────────────────────────────────
+// ─── Suggestion list ──────────────────────────────────────────────────────────
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SuggestionRow(
+private fun SuggestionList(
     suggestions: List<AirportOption>,
     isLoading: Boolean,
     onSelect: (AirportOption) -> Unit,
 ) {
     if (isLoading) {
         Row(
-            modifier = Modifier.padding(start = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-            )
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(
-                text = "Finding airports\u2026",
+                text = "Finding airports…",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -856,15 +896,46 @@ private fun SuggestionRow(
     }
 
     if (suggestions.isNotEmpty()) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            suggestions.forEach { suggestion ->
-                AssistChip(
-                    onClick = { onSelect(suggestion) },
-                    label = { Text(suggestion.displayLabel) },
-                )
+            Column {
+                suggestions.forEachIndexed { index, suggestion ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(suggestion) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "✈",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = suggestion.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = suggestion.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
